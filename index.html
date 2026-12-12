@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#070913">
+<title>Silly Mops: Сапсан 1 Квинтиллион</title>
+<style>
+  * { box-sizing: border-box; margin: 0; user-select: none; -webkit-user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #070913; color: #fff; font-family: "Segoe UI", Tahoma, sans-serif; }
+  canvas { display: block; width: 100%; height: 100%; }
+  .screen { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; padding: 18px; overflow-y: auto; text-align: center; background: radial-gradient(circle at top, #1e1b4b, #090a0f 85%); }
+  .hidden { display: none !important; }
+  h1 { color: #ffe600; font-size: clamp(1.8rem, 5vw, 3.6rem); text-shadow: 0 4px 20px #ffe60080; }
+  .sub { margin-bottom: 6px; color: #38bdf8; font-size: clamp(.95rem, 2vw, 1.25rem); font-weight: bold; }
+  .top-bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; }
+  .pill { padding: 8px 16px; border: 1px solid #ffffff40; border-radius: 30px; background: #ffffff1a; font-weight: bold; }
+  .btn { padding: 11px 20px; border: 0; border-radius: 14px; background: #ffe600; color: #111; font-size: 1rem; font-weight: bold; cursor: pointer; }
+  .btn:active { transform: scale(.96); }
+  .btn-sec { background: #334155; color: #fff; }
+  .btn-green { background: #22c55e; color: #052e16; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; width: min(960px, 100%); max-height: 53vh; overflow-y: auto; padding: 5px; }
+  .card { display: flex; flex-direction: column; justify-content: space-between; gap: 8px; padding: 12px; border: 2px solid #ffffff26; border-radius: 14px; background: #ffffff12; }
+  .card.active { border-color: #ffe600; background: #ffe6001f; }
+  .card.done { border-color: #22c55e; }
+  .card h3 { color: #fde047; font-size: 1rem; }
+  .card p { color: #cbd5e1; font-size: .82rem; line-height: 1.3; }
+  #hud { position: fixed; z-index: 10; top: 10px; right: 12px; left: 12px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 8px; pointer-events: none; }
+  .hud-box { padding: 8px 12px; border: 1px solid #ffffff33; border-radius: 12px; background: #0f172acc; font-size: .92rem; font-weight: bold; }
+  .hp-wrap { width: min(170px, 38vw); height: 12px; margin-top: 4px; overflow: hidden; border: 1px solid white; border-radius: 8px; background: #1e293b; }
+  .hp-fill, .boss-hp-fill { height: 100%; width: 100%; transition: width .1s; }
+  .hp-fill { background: #22c55e; }
+  .boss-hp-fill { background: #ef4444; }
+  #controls { position: fixed; z-index: 10; right: 18px; bottom: 18px; left: 18px; display: flex; justify-content: space-between; pointer-events: none; }
+  .ctrl-btn { display: flex; width: 82px; height: 82px; align-items: center; justify-content: center; border: 3px solid #ffffff99; border-radius: 50%; background: #0f172aa6; color: white; font-size: .95rem; font-weight: bold; text-align: center; touch-action: manipulation; pointer-events: auto; }
+  .ctrl-btn:active { transform: scale(.93); background: #ffe60070; }
+  @media (max-height: 600px) { .screen { gap: 7px; padding: 8px; } .grid { max-height: 42vh; } .ctrl-btn { width: 68px; height: 68px; } }
+</style>
+</head>
+<body>
+<main id="menuScreen" class="screen">
+  <h1>🐶 SILLY MOPS 🚄</h1>
+  <div class="sub">Сапсан • 1 Квинтиллион км/ч</div>
+  <div class="top-bar">
+    <div class="pill">🦴 Косточки: <span id="menuBones">0</span></div>
+    <div class="pill">👕 Костюм: <span id="menuSkinName">Классика</span></div>
+    <button class="btn btn-sec" id="soundToggle">🔊 Звук: ВКЛ</button>
+    <button class="btn btn-sec" id="fsBtn">⛶ Весь экран</button>
+  </div>
+  <div class="top-bar">
+    <button class="btn" id="tabLevelsBtn">🗺️ Уровни (13)</button>
+    <button class="btn btn-sec" id="tabSkinsBtn">👕 Костюмы (6)</button>
+  </div>
+  <div id="levelsGrid" class="grid"></div>
+  <div id="skinsGrid" class="grid hidden"></div>
+</main>
+<section id="endScreen" class="screen hidden">
+  <h1 id="endTitle">ПОБЕДА!</h1>
+  <div class="sub" id="endSub"></div>
+  <div class="top-bar">
+    <button class="btn btn-green" id="nextLvlBtn">Следующий уровень ➡</button>
+    <button class="btn" id="retryBtn">Заново ↻</button>
+    <button class="btn btn-sec" id="toMenuBtn">В меню</button>
+  </div>
+</section>
+<div id="hud" class="hidden">
+  <div class="hud-box"><div>🐶 Мопс (<span id="hudLvlName">Ур. 1</span>) • 🦴 <span id="hudBones">0</span></div><div class="hp-wrap"><div id="mopsHpBar" class="hp-fill"></div></div></div>
+  <div class="hud-box" style="text-align:center"><div>⚡ 1 КВИНТИЛЛИОН км/ч</div><div id="distText" style="font-size:.82rem;color:#fde047">До босса: 100%</div></div>
+  <div id="bossHud" class="hud-box hidden" style="text-align:right"><div>👹 <span id="bossName">Босс</span> (<span id="bossHpNum">0</span>)</div><div class="hp-wrap"><div id="bossHpBar" class="boss-hp-fill"></div></div></div>
+</div>
+<div id="controls" class="hidden">
+  <button class="ctrl-btn" id="jumpBtn">ПРЫЖОК<br>⬆️</button>
+  <button class="ctrl-btn" id="shootBtn">ОГОНЬ<br>🦴</button>
+</div>
+<canvas id="game"></canvas>
+<script>
+"use strict";
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+let W = 0, H = 0, dpr = 1;
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener("resize", resize); resize();
+
+const LEVELS = [
+  { name:"1. Солнечный путь", boss:"Анти-зацепер", icon:"👮", hp:200, sky:["#0284c7","#38bdf8"] },
+  { name:"2. Ночной экспресс", boss:"Босс Такса", icon:"🌭", hp:260, sky:["#0f172a","#1e293b"] },
+  { name:"3. Орбита Сапсана", boss:"Босс Корги", icon:"🦊", hp:320, sky:["#090d16","#311042"] },
+  { name:"4. Тоннель молний", boss:"Мега-Контролёр", icon:"🔦", hp:380, sky:["#1e1b4b","#4338ca"] },
+  { name:"5. Кибер-станция", boss:"Робо-Бульдог", icon:"🤖", hp:440, sky:["#064e3b","#059669"] },
+  { name:"6. Лавовый мост", boss:"Огненный Пудель", icon:"🔥", hp:500, sky:["#450a0a","#b91c1c"] },
+  { name:"7. Ледяной перегон", boss:"Снежный Хаски", icon:"❄️", hp:560, sky:["#0c4a6e","#7dd3fc"] },
+  { name:"8. Облачный виадук", boss:"Громовой Шпиц", icon:"⚡", hp:620, sky:["#3b0764","#7e22ce"] },
+  { name:"9. Пустыня миражей", boss:"Фараон Сфинкс", icon:"🏜️", hp:700, sky:["#78350f","#d97706"] },
+  { name:"10. Неоновый Токио", boss:"Кибер-Сиба", icon:"🏮", hp:780, sky:["#172554","#db2777"] },
+  { name:"11. Пояс астероидов", boss:"Космо-Чихуахуа", icon:"☄️", hp:860, sky:["#000000","#1f2937"] },
+  { name:"12. Лунная база", boss:"Лунный Волкодав", icon:"🌕", hp:940, sky:["#020617","#334155"] },
+  { name:"13. Чёрная дыра", boss:"Квинтиллион-Босс", icon:"🕳️", hp:1100, sky:["#000000","#4c0519"] }
+];
+const SKINS = [
+  { id:"classic", name:"Классика", icon:"🐶", cost:0, desc:"Обычный глупый мопс. Двойной прыжок." },
+  { id:"cap", name:"Кепка машиниста", icon:"🧢", cost:15, desc:"Тройной прыжок в воздухе!" },
+  { id:"glasses", name:"Крутые очки", icon:"🕶️", cost:30, desc:"Урон косточек увеличен в 1.5 раза!" },
+  { id:"magnet", name:"Костюм-магнит", icon:"🧲", cost:50, desc:"Притягивает косточки и здоровье." },
+  { id:"knight", name:"Броня рыцаря", icon:"🛡️", cost:75, desc:"+40% к запасу здоровья мопса!" },
+  { id:"space", name:"Гипер-скафандр", icon:"👨‍🚀", cost:110, desc:"Двойной урон и тройной прыжок!" }
+];
+function readJSON(key, fallback) {
+  try { const result = JSON.parse(localStorage.getItem(key)); return result ?? fallback; }
+  catch { return fallback; }
+}
+let totalBones = Math.max(0, Number(localStorage.getItem("sm_bones")) || 0);
+let unlockedSkins = readJSON("sm_skins", ["classic"]);
+let equippedSkin = localStorage.getItem("sm_eq") || "classic";
+let completedLevels = readJSON("sm_done", []);
+if (!Array.isArray(unlockedSkins)) unlockedSkins = ["classic"];
+if (!Array.isArray(completedLevels)) completedLevels = [];
+if (!SKINS.some(s => s.id === equippedSkin)) equippedSkin = "classic";
+if (!unlockedSkins.includes("classic")) unlockedSkins.unshift("classic");
+function saveProgress() {
+  localStorage.setItem("sm_bones", String(totalBones));
+  localStorage.setItem("sm_skins", JSON.stringify(unlockedSkins));
+  localStorage.setItem("sm_eq", equippedSkin);
+  localStorage.setItem("sm_done", JSON.stringify(completedLevels));
+}
+
+let soundOn = true, audio = null;
+function beep(freq, endFreq, duration, type = "sine", volume = .12) {
+  if (!soundOn) return;
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) return;
+  if (!audio) audio = new AudioContextClass();
+  if (audio.state === "suspended") audio.resume();
+  const osc = audio.createOscillator(), gain = audio.createGain(), now = audio.currentTime;
+  osc.type = type; osc.connect(gain); gain.connect(audio.destination);
+  osc.frequency.setValueAtTime(freq, now);
+  if (endFreq > 0) osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+  gain.gain.setValueAtTime(volume, now); gain.gain.exponentialRampToValueAtTime(.001, now + duration);
+  osc.start(now); osc.stop(now + duration);
+}
+const $ = id => document.getElementById(id);
+const menuScreen = $("menuScreen"), endScreen = $("endScreen"), hud = $("hud"), controls = $("controls");
+const levelsGrid = $("levelsGrid"), skinsGrid = $("skinsGrid");
+let currentLevelIdx = 0, state = "menu", frame = 0, distance = 0;
+const BOSS_DISTANCE = 900, TRAIN_H = 85;
+const mops = { x:110, y:0, w:54, h:44, vy:0, jumps:0, hp:100, maxHp:100, invuln:0 };
+let boss = null, bullets = [], enemyBullets = [], items = [], obstacles = [], streaks = [];
+
+function renderMenu() {
+  $("menuBones").textContent = totalBones;
+  const skin = SKINS.find(s => s.id === equippedSkin) || SKINS[0];
+  $("menuSkinName").textContent = `${skin.icon} ${skin.name}`;
+  levelsGrid.replaceChildren();
+  LEVELS.forEach((lvl, idx) => {
+    const card = document.createElement("article");
+    card.className = "card" + (completedLevels.includes(idx + 1) ? " done" : "");
+    const title = document.createElement("h3"); title.textContent = `${lvl.name} ${completedLevels.includes(idx + 1) ? "✅" : ""}`;
+    const info = document.createElement("p"); info.textContent = `Босс: ${lvl.icon} ${lvl.boss} · ХП: ${lvl.hp}`;
+    const button = document.createElement("button"); button.className = "btn"; button.textContent = "ИГРАТЬ";
+    button.addEventListener("click", () => startLevel(idx));
+    card.append(title, info, button); levelsGrid.append(card);
+  });
+  skinsGrid.replaceChildren();
+  SKINS.forEach(skinItem => {
+    const owned = unlockedSkins.includes(skinItem.id), active = equippedSkin === skinItem.id;
+    const card = document.createElement("article"); card.className = "card" + (active ? " active" : "");
+    const title = document.createElement("h3"); title.textContent = `${skinItem.icon} ${skinItem.name}`;
+    const info = document.createElement("p"); info.textContent = skinItem.desc;
+    const button = document.createElement("button"); button.className = "btn" + (owned ? " btn-sec" : "");
+    button.textContent = active ? "НАДЕТО" : owned ? "НАДЕТЬ" : `КУПИТЬ (${skinItem.cost} 🦴)`;
+    button.disabled = active;
+    button.addEventListener("click", () => {
+      if (owned) { equippedSkin = skinItem.id; beep(600, 850, .12); }
+      else if (totalBones >= skinItem.cost) {
+        totalBones -= skinItem.cost; unlockedSkins.push(skinItem.id); equippedSkin = skinItem.id; beep(500, 1000, .22);
+      } else { beep(180, 120, .15, "sawtooth"); }
+      saveProgress(); renderMenu();
+    });
+    card.append(title, info, button); skinsGrid.append(card);
+  });
+}
+function showTab(tab) {
+  const showingLevels = tab === "levels";
+  levelsGrid.classList.toggle("hidden", !showingLevels);
+  skinsGrid.classList.toggle("hidden", showingLevels);
+  $("tabLevelsBtn").className = showingLevels ? "btn" : "btn btn-sec";
+  $("tabSkinsBtn").className = showingLevels ? "btn btn-sec" : "btn";
+}
+$("tabLevelsBtn").addEventListener("click", () => showTab("levels"));
+$("tabSkinsBtn").addEventListener("click", () => showTab("skins"));
+$("soundToggle").addEventListener("click", () => {
+  soundOn = !soundOn; $("soundToggle").textContent = soundOn ? "🔊 Звук: ВКЛ" : "🔇 Звук: ВЫКЛ";
+});
+$("fsBtn").addEventListener("click", async () => {
+  try {
+    if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+    else await document.exitFullscreen();
+  } catch (error) { console.warn("Полноэкранный режим недоступен", error); }
+});
+
+function updateHud() {
+  $("hudBones").textContent = totalBones;
+  $("mopsHpBar").style.width = `${Math.max(0, mops.hp / mops.maxHp * 100)}%`;
+  if (!boss) {
+    $("distText").textContent = `До босса: ${Math.max(0, Math.round((BOSS_DISTANCE - distance) / BOSS_DISTANCE * 100))}%`;
+  } else {
+    $("distText").textContent = "БОЙ С БОССОМ!";
+    $("bossHpNum").textContent = `${Math.max(0, Math.ceil(boss.hp))}/${boss.maxHp}`;
+    $("bossHpBar").style.width = `${Math.max(0, boss.hp / boss.maxHp * 100)}%`;
+  }
+}
+function startLevel(idx) {
+  currentLevelIdx = idx;
+  const level = LEVELS[idx], hpMultiplier = equippedSkin === "knight" ? 1.4 : 1;
+  mops.maxHp = Math.round(level.hp / 2 * hpMultiplier); mops.hp = mops.maxHp;
+  mops.y = H - TRAIN_H - mops.h; mops.vy = 0; mops.jumps = 0; mops.invuln = 0;
+  boss = null; bullets = []; enemyBullets = []; items = []; obstacles = []; distance = 0; frame = 0;
+  state = "play"; menuScreen.classList.add("hidden"); endScreen.classList.add("hidden");
+  hud.classList.remove("hidden"); controls.classList.remove("hidden"); $("bossHud").classList.add("hidden");
+  $("hudLvlName").textContent = level.name; updateHud(); beep(400, 750, .2);
+}
+function doJump() {
+  if (state !== "play") return;
+  const maxJumps = equippedSkin === "cap" || equippedSkin === "space" ? 3 : 2;
+  if (mops.jumps < maxJumps) { mops.vy = -15.5; mops.jumps++; beep(320, 680, .14); }
+}
+function doShoot() {
+  if (state !== "play") return;
+  const damage = equippedSkin === "space" ? 36 : equippedSkin === "glasses" ? 27 : 18;
+  bullets.push({ x:mops.x + mops.w, y:mops.y + mops.h / 2 - 8, w:26, h:16, vx:18, damage });
+  beep(750, 420, .09, "triangle");
+}
+$("jumpBtn").addEventListener("pointerdown", e => { e.stopPropagation(); doJump(); });
+$("shootBtn").addEventListener("pointerdown", e => { e.stopPropagation(); doShoot(); });
+canvas.addEventListener("pointerdown", doJump);
+window.addEventListener("keydown", e => {
+  if (["Space", "ArrowUp", "KeyW"].includes(e.code)) { e.preventDefault(); doJump(); }
+  if (["KeyF", "Enter", "ArrowRight"].includes(e.code)) { e.preventDefault(); doShoot(); }
+});
+$("retryBtn").addEventListener("click", () => startLevel(currentLevelIdx));
+$("nextLvlBtn").addEventListener("click", () => startLevel((currentLevelIdx + 1) % LEVELS.length));
+$("toMenuBtn").addEventListener("click", () => {
+  state = "menu"; endScreen.classList.add("hidden"); hud.classList.add("hidden"); controls.classList.add("hidden");
+  renderMenu(); menuScreen.classList.remove("hidden");
+});
+function endGame(won) {
+  if (state !== "play") return;
+  state = "end"; hud.classList.add("hidden"); controls.classList.add("hidden"); endScreen.classList.remove("hidden");
+  const level = LEVELS[currentLevelIdx];
+  if (won) {
+    if (!completedLevels.includes(currentLevelIdx + 1)) completedLevels.push(currentLevelIdx + 1);
+    totalBones += 10; saveProgress();
+    $("endTitle").textContent = "🏆 ПОБЕДА!";
+    $("endSub").textContent = `${level.boss} побеждён! Награда: +10 🦴`;
+    $("nextLvlBtn").classList.remove("hidden"); beep(520, 1040, .35);
+  } else {
+    saveProgress(); $("endTitle").textContent = "💥 МОПС СЛЕТЕЛ!";
+    $("endSub").textContent = `Уровень: ${level.name}`;
+    $("nextLvlBtn").classList.add("hidden"); beep(200, 50, .35, "sawtooth");
+  }
+}
+function hitMops(damage) {
+  if (mops.invuln > 0 || state !== "play") return;
+  mops.hp -= damage; mops.invuln = 38; beep(160, 60, .2, "sawtooth"); updateHud();
+  if (mops.hp <= 0) endGame(false);
+}
+function overlaps(a, b) { return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y; }
+function drawBackground(level) {
+  const gradient = ctx.createLinearGradient(0, 0, 0, H);
+  gradient.addColorStop(0, level.sky[0]); gradient.addColorStop(1, level.sky[1]);
+  ctx.fillStyle = gradient; ctx.fillRect(0, 0, W, H);
+  if (Math.random() < .72) streaks.push({ x:W, y:Math.random() * Math.max(1, H - TRAIN_H), len:90 + Math.random() * 160 });
+  ctx.strokeStyle = "#ffffff73"; ctx.lineWidth = 2;
+  for (let i = streaks.length - 1; i >= 0; i--) {
+    const line = streaks[i]; line.x -= 26;
+    ctx.beginPath(); ctx.moveTo(line.x, line.y); ctx.lineTo(line.x + line.len, line.y); ctx.stroke();
+    if (line.x + line.len < 0) streaks.splice(i, 1);
+  }
+  const trainY = H - TRAIN_H;
+  ctx.fillStyle = "#f8fafc"; ctx.fillRect(0, trainY, W, TRAIN_H);
+  ctx.fillStyle = "#dc2626"; ctx.fillRect(0, trainY + 14, W, 12);
+  ctx.fillStyle = "#1d4ed8"; ctx.fillRect(0, trainY + 29, W, 7);
+  ctx.fillStyle = "#0f172a";
+  const windowOffset = frame * 18 % 150;
+  for (let x = -windowOffset; x < W; x += 150) ctx.fillRect(x, trainY + 44, 85, 26);
+}
+function drawMops() {
+  ctx.save();
+  if (mops.invuln > 0 && Math.floor(frame / 3) % 2 === 0) ctx.globalAlpha = .45;
+  ctx.translate(mops.x + mops.w / 2, mops.y + mops.h / 2); ctx.rotate(-.12);
+  ctx.fillStyle = equippedSkin === "knight" ? "#94a3b8" : equippedSkin === "space" ? "#f1f5f9" : "#d6a874";
+  ctx.beginPath(); ctx.roundRect(-25, -18, 50, 36, 12); ctx.fill();
+  ctx.fillStyle = "#291d12"; ctx.beginPath(); ctx.roundRect(8, -10, 18, 22, 6); ctx.fill();
+  ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(14, -12, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.arc(24, -8, 6.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(12, -14, 3, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.arc(26, -6, 3, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "#fb7185"; ctx.lineWidth = 6; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(15, 8);
+  ctx.quadraticCurveTo(-12, 18 + Math.sin(frame * .7) * 5, -40, 10); ctx.stroke();
+  const skin = SKINS.find(item => item.id === equippedSkin);
+  if (skin && skin.id !== "classic") { ctx.font = "22px Arial"; ctx.fillText(skin.icon, -6, -20); }
+  ctx.restore();
+}
+function drawBoss() {
+  if (!boss) return;
+  const bob = Math.sin(frame / 12) * 9, x = W - 150, y = H - TRAIN_H - 90 + bob;
+  ctx.font = "76px Arial"; ctx.textAlign = "center"; ctx.fillText(LEVELS[currentLevelIdx].icon, x, y + 75); ctx.textAlign = "start";
+  if (frame % 82 === 0) enemyBullets.push({ x:x - 42, y:y + 28, w:28, h:28, vx:-7 });
+}
+function updateGame() {
+  if (state !== "play") return;
+  frame++;
+  if (mops.invuln > 0) mops.invuln--;
+  mops.vy += .82; mops.y += mops.vy;
+  const floorY = H - TRAIN_H - mops.h;
+  if (mops.y >= floorY) { mops.y = floorY; mops.vy = 0; mops.jumps = 0; }
+  if (!boss) {
+    distance += 1;
+    if (frame % 50 === 0) items.push({ x:W + 30, y:Math.max(75, floorY - 25 - Math.random() * Math.min(140, H * .3)), w:30, h:30, heal:Math.random() < .25 });
+    if (frame % 105 === 0) obstacles.push({ x:W + 20, y:floorY + mops.h - 34, w:34, h:34 });
+    if (distance >= BOSS_DISTANCE) {
+      boss = { hp:LEVELS[currentLevelIdx].hp, maxHp:LEVELS[currentLevelIdx].hp };
+      $("bossName").textContent = LEVELS[currentLevelIdx].boss; $("bossHud").classList.remove("hidden"); updateHud();
+    }
+  }
+  for (let i = items.length - 1; i >= 0; i--) {
+    const item = items[i];
+    if (equippedSkin === "magnet") {
+      item.x += (mops.x - item.x) * .08 - 6; item.y += (mops.y - item.y) * .08;
+    } else item.x -= 11;
+    if (overlaps(mops, item)) {
+      if (item.heal) mops.hp = Math.min(mops.maxHp, mops.hp + 25);
+      else totalBones++;
+      items.splice(i, 1); saveProgress(); updateHud(); continue;
+    }
+    if (item.x < -40) items.splice(i, 1);
+  }
+  for (let i = obstacles.length - 1; i >= 0; i--) {
+    const obstacle = obstacles[i]; obstacle.x -= 11;
+    if (overlaps(mops, obstacle)) { obstacles.splice(i, 1); hitMops(12); }
+    else if (obstacle.x < -40) obstacles.splice(i, 1);
+  }
+  for (let i = bullets.length - 1; i >= 0; i--) {
+    const bullet = bullets[i]; bullet.x += bullet.vx;
+    if (boss && bullet.x > W - 190 && bullet.y > H - TRAIN_H - 150 && bullet.y < H - TRAIN_H) {
+      boss.hp -= bullet.damage; bullets.splice(i, 1); updateHud();
+      if (boss.hp <= 0) endGame(true);
+    } else if (bullet.x > W + 30) bullets.splice(i, 1);
+  }
+  for (let i = enemyBullets.length - 1; i >= 0; i--) {
+    const bullet = enemyBullets[i]; bullet.x += bullet.vx;
+    if (overlaps(mops, bullet)) { enemyBullets.splice(i, 1); hitMops(14); }
+    else if (bullet.x < -40) enemyBullets.splice(i, 1);
+  }
+  if (frame % 8 === 0) updateHud();
+}
+function drawGame() {
+  const level = LEVELS[currentLevelIdx];
+  drawBackground(level);
+  if (state === "play") {
+    updateGame();
+    drawMops();
+    for (const item of items) { ctx.font = "28px Arial"; ctx.fillText(item.heal ? "💚" : "🦴", item.x, item.y + 24); }
+    for (const obstacle of obstacles) { ctx.font = "30px Arial"; ctx.fillText("⚠️", obstacle.x, obstacle.y + 30); }
+    for (const bullet of bullets) { ctx.font = "22px Arial"; ctx.fillText("🦴", bullet.x, bullet.y + 18); }
+    for (const bullet of enemyBullets) { ctx.font = "24px Arial"; ctx.fillText("💥", bullet.x, bullet.y + 22); }
+    drawBoss();
+  }
+  requestAnimationFrame(drawGame);
+}
+renderMenu(); drawGame();
+</script>
+</body>
+</html>
